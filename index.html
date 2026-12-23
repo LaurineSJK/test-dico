@@ -59,6 +59,12 @@ main.edit .btn{margin-top:28px}
 main.sheet,main.edit{padding-bottom:20px}
 main.sheet{display:flex;flex-direction:column;min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 .actions{margin-top:auto;padding-top:16px}
+header a.save{text-align:right;text-decoration:underline;font-size:13px;padding:2px 0 6px}
+h1.titre{margin:24px 0 8px;font-size:34px;color:var(--ink)}
+.date{margin:8px 0 0;text-align:center;font-size:14px;color:var(--soft)}
+hr.double{margin:24px 0}
+nav a:not(.btn){padding:12px 8px}
+nav a[aria-current]:not(.btn){align-self:flex-start;margin-top:-9px;padding-top:17px;border-top:4px solid var(--acc);color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -139,14 +145,20 @@ function sheet(x){
 function library(){
  head('Mes livres');
  const b=books();
- $('#main').innerHTML=(b.map((t,i)=>`<div class="book"><a href="#livre-${i}">${esc(t)}</a><small>${db.words.filter(x=>x.c.some(c=>c.l===t)).length} mot(s)</small></div>`).join('')||'<p>Vos livres apparaîtront ici dès votre premier mot.</p>')+'<button class="btn alt" id="exp">Exporter mes mots</button><label>Importer une sauvegarde<input type="file" id="imp" accept=".json"></label>';
+ $('#main').innerHTML=(b.map((t,i)=>`<div class="book"><a href="#livre-${i}">${esc(t)}</a><small>${db.words.filter(x=>x.c.some(c=>c.l===t)).length} mot(s)</small></div>`).join('')||'<p>Vos livres apparaîtront ici dès votre premier mot.</p>');}
+function backupScreen(){
+ $('#head').innerHTML='';$('#main').className='';
+ const last=db.exported?'Dernier export : '+new Date(db.exported).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'Aucun export pour l’instant';
+ $('#main').innerHTML=`<div class="run"><a href="#liste">‹ Dictionnaire</a><i>Sauvegarde</i></div><h1 class="titre">Sauvegarde</h1><button class="btn" id="exp">Exporter mes mots</button><p class="date">${last}</p><hr class="double"><p>L’import ajoute les mots d’une copie, sans effacer les vôtres.</p><button class="btn alt" id="pick">Importer une sauvegarde</button><input type="file" id="imp" accept=".json" hidden>`;
  $('#exp').onclick=backup;
+ $('#pick').onclick=()=>$('#imp').click();
  $('#imp').onchange=restore}
 async function backup(){
  const filename='mes-mots.json',data=JSON.stringify(db,null,1);
  try{
   if(window.claude?.use){const d=await window.claude.use('downloads');if(!d)return say('L’export n’est pas disponible ici.');await d.save({filename,data})}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click()}
+  db.exported=Date.now();save();if(location.hash==='#sauvegarde')backupScreen()
  }catch(e){say('L’export n’a pas abouti.')}}
 async function restore(e){
  try{
@@ -157,18 +169,21 @@ async function restore(e){
    if(!y)db.words.push(x);
    else y.c.push(...x.c.filter(c=>!y.c.some(d=>d.p===c.p&&d.l===c.l)))}
   db.done=[...new Set([...db.done,...(n.done||[])])];
-  const ok=save();library();if(ok)say('Sauvegarde importée.')
+  const ok=save();backupScreen();if(ok)say('Sauvegarde importée.')
  }catch(err){say('Ce fichier n’est pas une sauvegarde valide.')}}
 function route(){
  say(locked?'Impossible de lire vos mots sur ce navigateur.':'');
  const [v,id]=location.hash.slice(1).split('-'),x=db.words.find(z=>z.id===id);
- $('#main').innerHTML='';$('#main').className='';$('nav').hidden=false;scrollTo(0,0);
+ $('#main').innerHTML='';$('#main').className='';$('nav').hidden=false;
+ const tab=v==='livres'||v==='livre'?'#livres':'#liste';
+ document.querySelectorAll('nav a:not(.btn)').forEach(a=>a.getAttribute('href')===tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));scrollTo(0,0);
  if(v==='ajouter'){head('Nouveau mot','','#liste');form(v,{})}
  else if(v==='mot'&&x)sheet(x);
  else if((v==='modifier'||v==='phrase')&&x){head(v==='phrase'?'Nouvelle phrase':'Modifier',x.w,'#mot-'+id);form(v,x)}
  else if(v==='livres')library();
+ else if(v==='sauvegarde')backupScreen();
  else if(v==='livre'&&books()[id]){const t=books()[id];head(t,'','#livres');$('#main').innerHTML=list(db.words.filter(w=>w.c.some(c=>c.l===t)))}
- else{head('Dictionnaire');$('#main').innerHTML='<input type="search" id="q" aria-label="Rechercher un mot" placeholder="Rechercher un mot"><div id="res"></div>';
+ else{head('Dictionnaire');$('#head').insertAdjacentHTML('afterbegin','<a class="save" href="#sauvegarde">Sauvegarde</a>');$('#main').innerHTML='<input type="search" id="q" aria-label="Rechercher un mot" placeholder="Rechercher un mot"><div id="res"></div>';
   $('#q').value=query;$('#q').oninput=e=>{query=e.target.value;results()};results()}}
 onhashchange=route;route();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
