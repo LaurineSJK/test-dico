@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes mots</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1A1714">
+<link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="Répertoire de vocabulaire anglais pour les lecteurs. On note un mot, sa traduction française, sa définition, la phrase et le livre, puis on le retrouve par ordre alphabétique ou par livre. Style de livre de poche classique.">
+<link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F6F1E4;--card:#FFFDF7;--ink:#1A1714;--soft:#5C544A;--line:#D8CDB6;--acc:#A8430D;--on:#fff;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#211D19;--card:#2C2722;--ink:#F3EDDF;--soft:#BFB4A3;--line:#4A4239;--acc:#F29450;--on:#1A1714;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#211D19;--card:#2C2722;--ink:#F3EDDF;--soft:#BFB4A3;--line:#4A4239;--acc:#F29450;--on:#1A1714;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Literata,Georgia,serif}
+header{background:#1A1714;border-bottom:6px solid #E8762C;text-align:center;padding:16px}
+h1{margin:0;color:#F29450;font-size:30px;overflow-wrap:anywhere}
+header p{margin:0;color:#F6F1E4;font-size:20px}
+header a{display:block;text-align:left;color:#F6F1E4;text-decoration:none}
+main{max-width:520px;margin:auto;padding:16px 20px 110px}
+input,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--soft);border-radius:2px;background:var(--card);color:var(--ink);font:inherit}
+label{display:block;margin:12px 0;color:var(--soft);font-size:14px}
+label input,label textarea{margin-top:4px;font-size:16px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:12px;padding:0 18px;border:1px solid var(--acc);border-radius:2px;background:var(--acc);color:var(--on);font:600 16px Literata,Georgia,serif;text-decoration:none;cursor:pointer}
+.alt{background:transparent;color:var(--acc)}
+h2{font-size:16px;color:var(--acc);text-align:center;border-bottom:1px solid var(--acc);margin:18px 0 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:54px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.row b{font-size:18px}.row span,small{color:var(--soft);font-size:14px}.row span{text-align:right}
+.card{background:var(--card);border:1px solid var(--line);padding:12px 16px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.book{border:1px solid var(--ink);border-top:14px solid #E8762C;margin-top:14px;text-align:center;background:var(--card)}
+.book a{display:block;padding:14px;color:inherit;text-decoration:none;font-size:20px;font-weight:600}
+.book button{width:100%;min-height:44px;border:0;background:#1A1714;color:#F6F1E4;font:14px Literata,Georgia,serif}
+nav{position:fixed;left:0;right:0;bottom:0;padding:8px 20px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+nav a{color:var(--soft);text-decoration:none;padding:12px 0}nav .btn{width:auto;margin:0;color:var(--on)}
+#msg{text-align:center;color:var(--acc);margin:0;padding:6px 16px}
+</style>
+</head>
+<body>
+<header id="head"></header>
+<p id="msg" role="status"></p>
+<main id="main"></main>
+<nav><a href="#liste">Dictionnaire</a><a class="btn" href="#ajouter">+ Ajouter</a><a href="#livres">Livres</a></nav>
+<script>
+const KEY='mesmots.v1',$=s=>document.querySelector(s);
+let db={words:[],done:[],last:''},locked=false,query='';
+try{const s=localStorage.getItem(KEY);if(s)db={...db,...JSON.parse(s)}}catch(e){locked=true}
+const say=t=>$('#msg').textContent=t;
+function save(){
+ if(!locked)try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){}
+ say('Enregistrement impossible sur ce navigateur. Exportez vos mots.');return false}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+const sorted=a=>[...a].sort((x,y)=>x.w.localeCompare(y.w,'en',{sensitivity:'base'}));
+const books=()=>[...new Set(db.words.flatMap(x=>x.c.map(c=>c.l)).filter(Boolean))].sort();
+const head=(t,sub,back)=>$('#head').innerHTML=(back?`<a href="${back}">‹ Retour</a>`:'')+`<h1>${esc(t)}</h1>`+(sub?`<p>${esc(sub)}</p>`:'');
+function list(words){
+ let l='',h='';
+ for(const x of sorted(words)){
+  const i=x.w.normalize('NFD')[0].toUpperCase();
+  if(i!==l)h+=`<h2>${esc(l=i)}</h2>`;
+  h+=`<a class="row" href="#mot-${x.id}"><b>${esc(x.w)}</b><span>${esc(x.t)}</span></a>`}
+ return h}
+function results(){
+ const q=query.toLowerCase(),f=db.words.filter(x=>(x.w+' '+x.t).toLowerCase().includes(q));
+ $('#res').innerHTML=list(f)||`<p>${db.words.length?'Aucun mot trouvé.':'Votre dictionnaire est vide. Touchez « + Ajouter » pour noter votre premier mot.'}</p>`}
+const field=(n,t,v,extra='')=>`<label>${t}<input name="${n}" value="${esc(v)}" ${extra}></label>`;
+const area=(n,t,v)=>`<label>${t}<textarea name="${n}" rows="3">${esc(v)}</textarea></label>`;
+const ctx=c=>area('p','Phrase du livre',c.p)+field('l','Livre',c.l,'list="bl"');
+function form(mode,x){
+ const word=mode!=='phrase',cs=mode==='modifier'?x.c:[{p:'',l:db.last}];
+ $('#main').innerHTML=`<form>${word?field('w','Mot anglais',x.w,'required autocapitalize="none"')+field('t','Traduction française',x.t)+area('d','Définition (en anglais)',x.d):''}${cs.map(ctx).join('')}<datalist id="bl">${books().map(b=>`<option value="${esc(b)}">`).join('')}</datalist><button class="btn">Enregistrer</button></form>`;
+ $('form').onsubmit=e=>{
+  e.preventDefault();
+  const f=new FormData(e.target),get=n=>(f.get(n)||'').trim(),ls=f.getAll('l');
+  const c=f.getAll('p').map((p,i)=>({p:p.trim(),l:ls[i].trim()})).filter(c=>c.p||c.l);
+  let y=x,note='';
+  if(word&&!get('w'))return say('Écrivez le mot anglais.');
+  if(mode==='ajouter'){
+   y=db.words.find(z=>same(z.w,get('w')));
+   if(y){note='Ce mot existait déjà : la phrase a été ajoutée à sa fiche.';y.t=y.t||get('t');y.d=y.d||get('d');y.c.push(...c)}
+   else db.words.push(y={id:Date.now().toString(36),w:get('w'),t:get('t'),d:get('d'),c})}
+  else if(mode==='modifier')Object.assign(y,{w:get('w'),t:get('t'),d:get('d'),c});
+  else y.c.push(...c);
+  if(c.length)db.last=c[c.length-1].l;
+  const ok=save();
+  location.hash='mot-'+y.id;
+  if(!ok)note='Enregistrement impossible sur ce navigateur. Exportez vos mots.';
+  if(note)setTimeout(say,50,note)}}
+function sheet(x){
+ head(x.w,x.t,'#liste');
+ $('#main').innerHTML=(x.d?`<div class="card"><small>Définition</small><br>${esc(x.d)}</div>`:'')+x.c.map(c=>`<div class="card"><small>${esc(c.l)}</small><br>${esc(c.p)}</div>`).join('')+`<a class="btn alt" href="#phrase-${x.id}">+ Ajouter une phrase</a><a class="btn" href="#modifier-${x.id}">Modifier</a><button class="btn alt" id="del">Supprimer le mot</button>`;
+ let sure=false;
+ $('#del').onclick=e=>{
+  if(!sure){sure=true;e.target.textContent='Toucher encore pour supprimer';return}
+  db.words=db.words.filter(z=>z!==x);save();location.hash='liste'}}
+function library(){
+ head('Mes livres');
+ const b=books();
+ $('#main').innerHTML=(b.map((t,i)=>`<div class="book"><a href="#livre-${i}">${esc(t)}</a><button data-i="${i}">${db.done.includes(t)?'Terminé':'En cours'}, ${db.words.filter(x=>x.c.some(c=>c.l===t)).length} mot(s)</button></div>`).join('')||'<p>Vos livres apparaîtront ici dès votre premier mot.</p>')+'<button class="btn alt" id="exp">Exporter mes mots</button><label>Importer une sauvegarde<input type="file" id="imp" accept=".json"></label>';
+ document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{
+  const t=b[e.dataset.i];
+  db.done=db.done.includes(t)?db.done.filter(d=>d!==t):[...db.done,t];
+  save();library()});
+ $('#exp').onclick=backup;
+ $('#imp').onchange=restore}
+async function backup(){
+ const filename='mes-mots.json',data=JSON.stringify(db,null,1);
+ try{
+  if(window.claude?.use){const d=await window.claude.use('downloads');if(!d)return say('L’export n’est pas disponible ici.');await d.save({filename,data})}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click()}
+ }catch(e){say('L’export n’a pas abouti.')}}
+async function restore(e){
+ try{
+  const n=JSON.parse(await e.target.files[0].text());
+  const words=n.words.map(x=>({id:String(x.id).replace(/\W/g,''),w:String(x.w),t:String(x.t||''),d:String(x.d||''),c:x.c.map(c=>({p:String(c.p||''),l:String(c.l||'')}))}));
+  for(const x of words){
+   const y=db.words.find(z=>same(z.w,x.w));
+   if(!y)db.words.push(x);
+   else y.c.push(...x.c.filter(c=>!y.c.some(d=>d.p===c.p&&d.l===c.l)))}
+  db.done=[...new Set([...db.done,...(n.done||[])])];
+  const ok=save();library();if(ok)say('Sauvegarde importée.')
+ }catch(err){say('Ce fichier n’est pas une sauvegarde valide.')}}
+function route(){
+ say(locked?'Impossible de lire vos mots sur ce navigateur.':'');
+ const [v,id]=location.hash.slice(1).split('-'),x=db.words.find(z=>z.id===id);
+ $('#main').innerHTML='';scrollTo(0,0);
+ if(v==='ajouter'){head('Nouveau mot','','#liste');form(v,{})}
+ else if(v==='mot'&&x)sheet(x);
+ else if((v==='modifier'||v==='phrase')&&x){head(v==='phrase'?'Nouvelle phrase':'Modifier',x.w,'#mot-'+id);form(v,x)}
+ else if(v==='livres')library();
+ else if(v==='livre'&&books()[id]){const t=books()[id];head(t,'','#livres');$('#main').innerHTML=list(db.words.filter(w=>w.c.some(c=>c.l===t)))}
+ else{head('Dictionnaire');$('#main').innerHTML='<input type="search" id="q" aria-label="Rechercher un mot" placeholder="Rechercher un mot"><div id="res"></div>';
+  $('#q').value=query;$('#q').oninput=e=>{query=e.target.value;results()};results()}}
+onhashchange=route;route();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+navigator.storage?.persist?.();
+</script>
+</body>
+</html>
