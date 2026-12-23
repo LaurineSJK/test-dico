@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1A1714">
 <link rel="icon" href="icon-192.png">
 <meta name="claude:search" content="Répertoire de vocabulaire anglais pour les lecteurs. On note un mot, sa traduction française, sa définition, la phrase et le livre, puis on le retrouve par ordre alphabétique ou par livre. Style de livre de poche classique.">
-<link href="https://fonts.googleapis.com/css2?family=Literata:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F6F1E4;--card:#FFFDF7;--ink:#1A1714;--soft:#5C544A;--line:#D8CDB6;--acc:#A8430D;--on:#fff;box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#211D19;--card:#2C2722;--ink:#F3EDDF;--soft:#BFB4A3;--line:#4A4239;--acc:#F29450;--on:#1A1714;color-scheme:dark}}
@@ -31,7 +31,19 @@ h2{font-size:16px;color:var(--acc);text-align:center;border-bottom:1px solid var
 .card{background:var(--card);border:1px solid var(--line);padding:12px 16px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .book{border:1px solid var(--ink);border-top:14px solid #E8762C;margin-top:14px;text-align:center;background:var(--card)}
 .book a{display:block;padding:14px;color:inherit;text-decoration:none;font-size:20px;font-weight:600}
-.book button{width:100%;min-height:44px;border:0;background:#1A1714;color:#F6F1E4;font:14px Literata,Georgia,serif}
+.book small{display:block;padding:8px;background:#1A1714;color:#F6F1E4}
+header:empty{display:none}
+main.sheet{padding-right:40px}
+.run{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ink);padding-bottom:8px}
+.run a{color:var(--acc);text-decoration:none}
+.tab{position:fixed;right:0;top:110px;width:28px;height:56px;display:flex;align-items:center;justify-content:center;background:#1A1714;color:#F29450;font-size:20px;font-weight:600;border-radius:10px 0 0 10px}
+h1.mot{margin-top:28px;font-size:52px;line-height:1.15;color:var(--ink)}
+.tr{font-size:22px;font-style:italic;color:var(--acc)}
+hr{margin:20px 0;border:0;border-top:3px double var(--ink)}
+.def{font-size:19px;white-space:pre-wrap}
+figure{margin:0 0 16px 24px;overflow-wrap:anywhere}
+blockquote{margin:0;font-style:italic;font-size:17px;line-height:1.6;white-space:pre-wrap}
+figcaption{text-align:right;font-size:14px;color:var(--soft)}
 nav{position:fixed;left:0;right:0;bottom:0;padding:8px 20px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 nav a{color:var(--soft);text-decoration:none;padding:12px 0}nav .btn{width:auto;margin:0;color:var(--on)}
 #msg{text-align:center;color:var(--acc);margin:0;padding:6px 16px}
@@ -89,8 +101,11 @@ function form(mode,x){
   if(!ok)note='Enregistrement impossible sur ce navigateur. Exportez vos mots.';
   if(note)setTimeout(say,50,note)}}
 function sheet(x){
- head(x.w,x.t,'#liste');
- $('#main').innerHTML=(x.d?`<div class="card"><small>Définition</small><br>${esc(x.d)}</div>`:'')+x.c.map(c=>`<div class="card"><small>${esc(c.l)}</small><br>${esc(c.p)}</div>`).join('')+`<a class="btn alt" href="#phrase-${x.id}">+ Ajouter une phrase</a><a class="btn" href="#modifier-${x.id}">Modifier</a><button class="btn alt" id="del">Supprimer le mot</button>`;
+ const all=sorted(db.words),next=all[all.indexOf(x)+1];
+ const re=new RegExp('('+x.w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');
+ const mark=p=>p.split(re).map((t,i)=>i%2?`<strong>${esc(t)}</strong>`:esc(t)).join('');
+ $('#head').innerHTML='';$('#main').className='sheet';
+ $('#main').innerHTML=`<div class="run"><a href="#liste">‹ Dictionnaire</a><i>${esc(x.w)}${next?' – '+esc(next.w):''}</i></div><div class="tab" aria-hidden="true">${esc(x.w.normalize('NFD')[0].toUpperCase())}</div><h1 class="mot">${esc(x.w)}</h1><div class="tr">${esc(x.t)}</div><hr>`+(x.d?`<p class="def" lang="en">${esc(x.d)}</p>`:'')+x.c.map(c=>`<figure>${c.p?`<blockquote lang="en">“${mark(c.p)}”</blockquote>`:''}${c.l?`<figcaption>— ${esc(c.l)}</figcaption>`:''}</figure>`).join('')+`<a class="btn alt" href="#phrase-${x.id}">+ Ajouter une phrase</a><a class="btn" href="#modifier-${x.id}">Modifier</a><button class="btn alt" id="del">Supprimer le mot</button>`;
  let sure=false;
  $('#del').onclick=e=>{
   if(!sure){sure=true;e.target.textContent='Toucher encore pour supprimer';return}
@@ -98,11 +113,7 @@ function sheet(x){
 function library(){
  head('Mes livres');
  const b=books();
- $('#main').innerHTML=(b.map((t,i)=>`<div class="book"><a href="#livre-${i}">${esc(t)}</a><button data-i="${i}">${db.done.includes(t)?'Terminé':'En cours'}, ${db.words.filter(x=>x.c.some(c=>c.l===t)).length} mot(s)</button></div>`).join('')||'<p>Vos livres apparaîtront ici dès votre premier mot.</p>')+'<button class="btn alt" id="exp">Exporter mes mots</button><label>Importer une sauvegarde<input type="file" id="imp" accept=".json"></label>';
- document.querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>{
-  const t=b[e.dataset.i];
-  db.done=db.done.includes(t)?db.done.filter(d=>d!==t):[...db.done,t];
-  save();library()});
+ $('#main').innerHTML=(b.map((t,i)=>`<div class="book"><a href="#livre-${i}">${esc(t)}</a><small>${db.words.filter(x=>x.c.some(c=>c.l===t)).length} mot(s)</small></div>`).join('')||'<p>Vos livres apparaîtront ici dès votre premier mot.</p>')+'<button class="btn alt" id="exp">Exporter mes mots</button><label>Importer une sauvegarde<input type="file" id="imp" accept=".json"></label>';
  $('#exp').onclick=backup;
  $('#imp').onchange=restore}
 async function backup(){
@@ -125,7 +136,7 @@ async function restore(e){
 function route(){
  say(locked?'Impossible de lire vos mots sur ce navigateur.':'');
  const [v,id]=location.hash.slice(1).split('-'),x=db.words.find(z=>z.id===id);
- $('#main').innerHTML='';scrollTo(0,0);
+ $('#main').innerHTML='';$('#main').className='';scrollTo(0,0);
  if(v==='ajouter'){head('Nouveau mot','','#liste');form(v,{})}
  else if(v==='mot'&&x)sheet(x);
  else if((v==='modifier'||v==='phrase')&&x){head(v==='phrase'?'Nouvelle phrase':'Modifier',x.w,'#mot-'+id);form(v,x)}
